@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+<title>拜訪足跡 · 客戶追蹤系統</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16241f;
+    --ink-soft:#3d5148;
+    --paper:#f3f5f0;
+    --paper-raised:#ffffff;
+    --line:#dde3da;
+    --pine:#1f3d33;
+    --pine-light:#2f6f5e;
+    --gold:#c9a227;
+    --gold-soft:#e8d9a8;
+    --amber:#c98a3b;
+    --bronze:#a9662f;
+    --silver:#9aa3ab;
+    --radius:14px;
+    --shadow:0 2px 10px rgba(22,36,31,0.08);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Noto Sans TC', sans-serif;
+    -webkit-text-size-adjust:100%;
+    padding-bottom:90px;
+  }
+  h1,h2,h3,.display{font-family:'Noto Serif TC', serif;}
+  .app{max-width:520px;margin:0 auto;min-height:100vh;background:var(--paper);position:relative;}
+
+  /* Header */
+  header.top{
+    background:var(--pine);
+    color:#fff;
+    padding:22px 20px 26px;
+    border-radius:0 0 24px 24px;
+    position:relative;
+    overflow:hidden;
+  }
+  header.top::after{
+    content:"";
+    position:absolute; right:-40px; top:-40px;
+    width:160px;height:160px;border-radius:50%;
+    background:radial-gradient(circle, rgba(201,162,39,0.25), transparent 70%);
+  }
+  header.top .greet{font-size:13px;opacity:0.75;letter-spacing:0.05em;}
+  header.top .name{font-family:'Noto Serif TC',serif;font-weight:700;font-size:22px;margin-top:2px;}
+  header.top .date{font-size:12px;opacity:0.7;margin-top:6px;}
+
+  /* Footpath progress */
+  .footpath-card{
+    margin:-18px 16px 0;
+    background:var(--paper-raised);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:18px 16px 16px;
+    position:relative;
+    z-index:2;
+  }
+  .footpath-card .label{font-size:12px;color:var(--ink-soft);letter-spacing:0.04em;display:flex;justify-content:space-between;align-items:center;}
+  .footpath-card .goal-edit{font-size:11px;color:var(--pine-light);text-decoration:underline;background:none;border:none;padding:0;cursor:pointer;}
+  .path-row{display:flex;align-items:center;gap:8px;margin-top:14px;}
+  .stone{
+    flex:1;height:10px;border-radius:6px;
+    background:#e6e9e1;
+    position:relative;
+    transition:background 0.35s ease;
+  }
+  .stone.filled{background:linear-gradient(90deg,var(--pine-light),var(--pine));}
+  .trophy-slot{
+    width:46px;height:46px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:22px;
+    background:#e6e9e1;
+    flex-shrink:0;
+    transition:all 0.4s ease;
+  }
+  .trophy-slot.done{
+    background:radial-gradient(circle at 30% 30%, #f5e6a8, var(--gold));
+    box-shadow:0 0 0 4px rgba(201,162,39,0.18);
+    animation:pop 0.5s ease;
+  }
+  @keyframes pop{0%{transform:scale(0.6);}60%{transform:scale(1.15);}100%{transform:scale(1);}}
+  .status-line{margin-top:12px;font-size:14px;font-weight:500;min-height:20px;}
+  .status-line.ok{color:var(--pine);}
+  .status-line.pending{color:var(--amber);}
+
+  /* Trophy cabinet */
+  .quote-card{
+    margin:14px 16px 0;
+    background:linear-gradient(135deg, var(--pine), #16241f);
+    border-radius:var(--radius);
+    padding:16px 18px;
+    color:#fff;
+    box-shadow:var(--shadow);
+  }
+  .quote-card .quote-label{font-size:11px;color:var(--gold-soft);letter-spacing:0.05em;margin-bottom:6px;}
+  .quote-card .quote-text{font-family:'Noto Serif TC',serif;font-size:15px;line-height:1.7;font-weight:500;}
+
+  .cabinet{margin:18px 16px 0;background:var(--paper-raised);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;}
+  .cabinet h3{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:6px;}
+  .cabinet .sub{font-size:12px;color:var(--ink-soft);margin-bottom:12px;}
+  .tier-row{display:flex;gap:10px;}
+  .tier{flex:1;text-align:center;padding:12px 6px;border-radius:10px;background:#f7f6f1;border:1px solid var(--line);}
+  .tier .icon{font-size:26px;}
+  .tier .tname{font-size:11px;color:var(--ink-soft);margin-top:4px;}
+  .tier .tcount{font-family:'Noto Serif TC',serif;font-weight:700;font-size:16px;margin-top:2px;}
+  .tier.active{border-color:var(--gold);background:#fbf6e6;}
+
+  /* Sections */
+  .section{margin:18px 16px 0;}
+  .section h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;}
+  .section h2 .add-btn{
+    font-size:12px;background:var(--pine);color:#fff;border:none;
+    padding:6px 12px;border-radius:20px;cursor:pointer;font-family:'Noto Sans TC',sans-serif;
+  }
+  .card-list{display:flex;flex-direction:column;gap:8px;}
+  .item-card{background:var(--paper-raised);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);}
+  .item-card .row1{display:flex;justify-content:space-between;align-items:center;}
+  .item-card .cname{font-weight:700;font-size:14px;}
+  .item-card .cmeta{font-size:11px;color:var(--ink-soft);margin-top:3px;}
+  .item-card .visit-btn{
+    font-size:12px;border:1px solid var(--pine);color:var(--pine);background:#fff;
+    padding:5px 10px;border-radius:16px;cursor:pointer;flex-shrink:0;
+  }
+  .item-card .visit-btn.today{background:var(--pine);color:#fff;}
+  .empty{font-size:13px;color:var(--ink-soft);text-align:center;padding:22px 10px;background:var(--paper-raised);border-radius:12px;box-shadow:var(--shadow);}
+
+  .followup-card{border-left:4px solid var(--amber);}
+  .followup-card.overdue{border-left-color:#b5563c;}
+  .followup-card .due{font-size:11px;color:var(--amber);margin-top:2px;}
+  .followup-card.overdue .due{color:#b5563c;font-weight:700;}
+  .done-check{width:20px;height:20px;border-radius:50%;border:2px solid var(--pine-light);flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;color:transparent;}
+  .done-check.checked{background:var(--pine-light);color:#fff;}
+
+  .review-card textarea{
+    width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;
+    font-family:'Noto Sans TC',sans-serif;font-size:13px;resize:vertical;min-height:70px;
+  }
+  .review-card .save-btn{margin-top:8px;font-size:12px;background:var(--pine);color:#fff;border:none;padding:6px 14px;border-radius:16px;cursor:pointer;}
+
+  /* Bottom nav */
+  nav.bottom{
+    position:fixed;bottom:0;left:0;right:0;
+    max-width:520px;margin:0 auto;
+    background:var(--paper-raised);
+    border-top:1px solid var(--line);
+    display:flex;
+    padding:8px 4px calc(8px + env(safe-area-inset-bottom));
+    z-index:10;
+  }
+  nav.bottom button{
+    flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:2px;
+    font-family:'Noto Sans TC',sans-serif;font-size:10px;color:var(--ink-soft);cursor:pointer;padding:4px 0;
+  }
+  nav.bottom button .icon{font-size:19px;}
+  nav.bottom button.active{color:var(--pine);font-weight:700;}
+
+  .view{display:none;}
+  .view.active{display:block;}
+
+  /* Modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(22,36,31,0.45);display:none;align-items:flex-end;justify-content:center;z-index:50;}
+  .modal-bg.show{display:flex;}
+  .modal{
+    background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+    animation:slideup 0.25s ease;
+    max-height:85vh;overflow-y:auto;
+  }
+  @keyframes slideup{from{transform:translateY(30px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  .modal h3{margin:0 0 14px;font-size:16px;}
+  .modal label{font-size:12px;color:var(--ink-soft);display:block;margin:10px 0 4px;}
+  .modal input,.modal select,.modal textarea{
+    width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;font-family:inherit;
+  }
+  .modal .btn-row{display:flex;gap:10px;margin-top:18px;}
+  .modal .btn-row button{flex:1;padding:11px;border-radius:24px;border:none;font-size:14px;cursor:pointer;font-family:inherit;}
+  .modal .btn-cancel{background:#eee;color:var(--ink-soft);}
+  .modal .btn-confirm{background:var(--pine);color:#fff;font-weight:700;}
+
+  .name-gate{position:fixed;inset:0;background:var(--pine);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px;}
+  .name-gate .box{background:#fff;border-radius:20px;padding:28px 24px;max-width:340px;width:100%;text-align:center;}
+  .name-gate h1{font-size:20px;margin:0 0 6px;}
+  .name-gate p{font-size:13px;color:var(--ink-soft);margin:0 0 18px;}
+  .name-gate input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);font-size:15px;text-align:center;}
+  .name-gate button{margin-top:14px;width:100%;padding:12px;border-radius:24px;border:none;background:var(--gold);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<div class="name-gate" id="nameGate">
+  <div class="box">
+    <h1 class="display">拜訪足跡</h1>
+    <p>輸入你的名字,之後這台裝置會自動記得你</p>
+    <input id="nameInput" type="text" placeholder="例如:吳金津">
+    <button onclick="setName()">開始使用</button>
+  </div>
+</div>
+
+<div class="app">
+  <header class="top">
+    <div class="greet">Hi,</div>
+    <div class="name" id="headerName">夥伴</div>
+    <div class="date" id="headerDate"></div>
+    <div style="margin-top:8px;">
+      <span style="font-size:11px;color:rgba(255,255,255,0.75);text-decoration:underline;cursor:pointer;" onclick="logout()">登出</span>
+    </div>
+  </header>
+
+  <!-- HOME VIEW -->
+  <div class="view active" id="view-home">
+    <div class="footpath-card">
+      <div class="label">
+        <span>今日拜訪目標</span>
+        <button class="goal-edit" onclick="openGoalModal()">調整目標</button>
+      </div>
+      <div class="path-row" id="pathRow"></div>
+      <div class="status-line" id="statusLine"></div>
+    </div>
+
+    <div class="quote-card">
+      <div class="quote-label">📖 每日金句</div>
+      <div class="quote-text" id="dailyQuote"></div>
+    </div>
+
+    <div class="cabinet">
+      <h3>🏆 獎盃陳列室</h3>
+      <div class="sub">每達成 1 天目標,得到 1 個獎盃;集滿升級</div>
+      <div class="tier-row">
+        <div class="tier" id="tier-bronze">
+          <div class="icon">🥉</div>
+          <div class="tname">銅盃(1+)</div>
+          <div class="tcount" id="count-bronze">0</div>
+        </div>
+        <div class="tier" id="tier-silver">
+          <div class="icon">🥈</div>
+          <div class="tname">銀盃(10+)</div>
+          <div class="tcount" id="count-silver">0</div>
+        </div>
+        <div class="tier" id="tier-gold">
+          <div class="icon">🥇</div>
+          <div class="tname">金盃(30+)</div>
+          <div class="tcount" id="count-gold">0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>今日拜訪計畫</h2>
+      <div class="card-list" id="homePlans"></div>
+    </div>
+
+    <div class="section">
+      <h2>今日跟進待辦</h2>
+      <div class="card-list" id="homeFollowups"></div>
+    </div>
+  </div>
+
+  <!-- CLIENTS VIEW -->
+  <div class="view" id="view-clients">
+    <div class="section">
+      <h2>客戶資料 <button class="add-btn" onclick="openClientModal()">+ 新增客戶</button></h2>
+      <div class="card-list" id="clientList"></div>
+    </div>
+  </div>
+
+  <!-- FOLLOWUP VIEW -->
+  <div class="view" id="view-followup">
+    <div class="section">
+      <h2>跟進待辦 <button class="add-btn" onclick="openFollowupModal()">+ 新增待辦</button></h2>
+      <div class="card-list" id="followupList"></div>
+    </div>
+  </div>
+
+  <!-- REVIEW VIEW -->
+  <div class="view" id="view-review">
+    <div class="section">
+      <h2>複盤紀錄 <button class="add-btn" onclick="openReviewModal()">+ 新增複盤</button></h2>
+      <div class="card-list" id="reviewList"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="bottom">
+  <button class="active" data-view="home" onclick="switchView('home')"><span class="icon">🏠</span>首頁</button>
+  <button data-view="clients" onclick="switchView('clients')"><span class="icon">👥</span>客戶</button>
+  <button data-view="followup" onclick="switchView('followup')"><span class="icon">📌</span>跟進</button>
+  <button data-view="review" onclick="switchView('review')"><span class="icon">📝</span>複盤</button>
+</nav>
+
+<!-- Modals -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+/* ---------- Data layer (localStorage, per-device) ---------- */
+const STORE_KEY = 'visitTrackerData_v1';
+function loadData(){
+  const raw = localStorage.getItem(STORE_KEY);
+  if(raw){
+    const d = JSON.parse(raw);
+    if(!d.visitPlans) d.visitPlans = [];
+    d.visits = dedupeVisits(d.visits||[]);
+    return d;
+  }
+  return { userName:'', dailyGoal:3, clients:[], visits:[], followups:[], reviews:[], trophyLog:[], visitPlans:[] };
+}
+function dedupeVisits(visits){
+  const seen = new Set();
+  const result = [];
+  for(const v of visits){
+    const key = v.clientId+'|'+v.date;
+    if(!seen.has(key)){ seen.add(key); result.push(v); }
+  }
+  return result;
+}
+function saveData(){ localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+let data = loadData();
+
+const MOTIVATE = [
+  "還差一點點,今天再加一位客戶,腳步就到了!",
+  "慢一點沒關係,重點是每天都在往前走。",
+  "客戶在等你,今天再約一通電話試試看?",
+  "拜訪是累積出來的,今天的努力都算數。",
+  "休息一下也可以,明天再全力衝刺!",
+  "每一次敲門,都是為未來鋪路。"
+];
+const ACHIEVE = [
+  "今天達標了!你的堅持客戶都感受得到。",
+  "太棒了,腳印都點亮了,獎盃入袋!",
+  "目標達成!休息一下,明天繼續發光。"
+];
+
+const DAILY_QUOTES = [
+  "成交不是終點,信任才是起點。",
+  "客戶不會記得你說了什麼,但會記得你讓他感覺被重視。",
+  "每一次被拒絕,都是在幫你篩選出真正需要你的人。",
+  "專業不是說服客戶,而是幫客戶做出更好的決定。",
+  "今天多打一通電話,可能就是明天的一張保單。",
+  "你賣的不是保單,是客戶未來的安心。",
+  "業績是果,關係是因,先種因,自然有果。",
+  "慢慢來的客戶,往往才是走得久的客戶。",
+  "把每一次拜訪,當成第一次也是最後一次認真對待。",
+  "堅持不一定成功,但放棄一定失敗。"
+];
+function getDailyQuote(){
+  const d = new Date();
+  const start = new Date(d.getFullYear(),0,0);
+  const diff = d - start;
+  const dayOfYear = Math.floor(diff/86400000);
+  return DAILY_QUOTES[dayOfYear % DAILY_QUOTES.length];
+}
+
+function todayStr(){ return localDateStr(new Date()); }
+function localDateStr(d){
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+
+function makeId(){
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10);
+}
+
+/* ---------- Name gate ---------- */
+function initNameGate(){
+  if(data.userName){
+    document.getElementById('nameGate').style.display='none';
+    document.getElementById('headerName').textContent = data.userName;
+  }
+}
+function setName(){
+  const v = document.getElementById('nameInput').value.trim();
+  if(!v){ return; }
+  data.userName = v;
+  saveData();
+  document.getElementById('headerName').textContent = v;
+  document.getElementById('nameGate').style.display='none';
+  render();
+}
+function logout(){
+  if(!confirm('確定要登出嗎?')) return;
+  data.userName = '';
+  saveData();
+  document.getElementById('nameGate').style.display='flex';
+  document.getElementById('nameInput').value='';
+}
+
+/* ---------- Header date ---------- */
+function renderDate(){
+  const d = new Date();
+  const days=['日','一','二','三','四','五','六'];
+  document.getElementById('headerDate').textContent =
+    `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 星期${days[d.getDay()]}`;
+}
+
+/* ---------- View switching ---------- */
+function switchView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('nav.bottom button').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`nav.bottom button[data-view="${name}"]`).classList.add('active');
+}
+
+/* ---------- Footpath / trophies ---------- */
+function todaysVisitCount(){
+  const t = todayStr();
+  const ids = new Set(data.visits.filter(v=>v.date===t).map(v=>v.clientId));
+  return ids.size;
+}
+function renderFootpath(){
+  const goal = data.dailyGoal;
+  const count = todaysVisitCount();
+  const row = document.getElementById('pathRow');
+  row.innerHTML='';
+  for(let i=0;i<goal;i++){
+    const s=document.createElement('div');
+    s.className='stone'+(i<count?' filled':'');
+    row.appendChild(s);
+  }
+  const trophy=document.createElement('div');
+  const achievedToday = count>=goal;
+  trophy.className='trophy-slot'+(achievedToday?' done':'');
+  trophy.textContent='🏆';
+  row.appendChild(trophy);
+
+  // log trophy once per day
+  const t = todayStr();
+  if(achievedToday && !data.trophyLog.includes(t)){
+    data.trophyLog.push(t);
+    saveData();
+  }
+
+  const statusEl = document.getElementById('statusLine');
+  if(achievedToday){
+    statusEl.className='status-line ok';
+    statusEl.textContent = ACHIEVE[Math.floor(Math.random()*ACHIEVE.length)];
+  } else {
+    statusEl.className='status-line pending';
+    statusEl.textContent = `已拜訪 ${count}/${goal} 位・${MOTIVATE[Math.floor(Math.random()*MOTIVATE.length)]}`;
+  }
+}
+function renderCabinet(){
+  const total = data.trophyLog.length;
+  document.getElementById('count-bronze').textContent = Math.min(total,9);
+  document.getElementById('count-silver').textContent = Math.max(0,Math.min(total-10,19));
+  document.getElementById('count-gold').textContent = Math.max(0,total-30);
+  document.getElementById('tier-bronze').classList.toggle('active', total>=1 && total<10);
+  document.getElementById('tier-silver').classList.toggle('active', total>=10 && total<30);
+  document.getElementById('tier-gold').classList.toggle('active', total>=30);
+}
+
+/* ---------- Clients ---------- */
+const expandedClients = new Set();
+function toggleClientDetail(id){
+  if(expandedClients.has(id)) expandedClients.delete(id);
+  else expandedClients.add(id);
+  renderClients();
+}
+function renderClients(){
+  const list = document.getElementById('clientList');
+  if(data.clients.length===0){
+    list.innerHTML = '<div class="empty">還沒有客戶資料,點右上角新增第一位客戶</div>';
+  } else {
+    const t = todayStr();
+    list.innerHTML = data.clients.map(c=>{
+      const visitedToday = data.visits.some(v=>v.clientId===c.id && v.date===t);
+      const expanded = expandedClients.has(c.id);
+
+      let detailHtml = '';
+      if(expanded){
+        const cVisits = data.visits.filter(v=>v.clientId===c.id).sort((a,b)=>b.date.localeCompare(a.date));
+        const cReviews = data.reviews.filter(r=>r.clientId===c.id).sort((a,b)=>b.date.localeCompare(a.date));
+        const cFollowups = data.followups.filter(f=>f.clientId===c.id).sort((a,b)=>(a.due||'').localeCompare(b.due||''));
+        const cPlans = data.visitPlans.filter(p=>p.clientId===c.id && p.date>=t).sort((a,b)=>a.date.localeCompare(b.date));
+
+        detailHtml = `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px;">
+          <div style="font-size:12px;font-weight:700;color:var(--pine);margin-bottom:6px;">📍 近期拜訪計畫</div>
+          ${cPlans.length===0?'<div class="cmeta" style="margin-bottom:10px;">尚未安排</div>':cPlans.map(p=>`
+            <div class="cmeta" style="margin-bottom:6px;">・${p.date===t?'今天':p.date}${p.time?(' '+p.time):''}${p.topic?('・想談:'+escapeHtml(p.topic)):''}${p.done?' (已完成)':''}</div>
+          `).join('')}
+
+          <div style="font-size:12px;font-weight:700;color:var(--pine);margin:10px 0 6px;">🚶 拜訪紀錄</div>
+          ${cVisits.length===0?'<div class="cmeta" style="margin-bottom:10px;">還沒有拜訪紀錄</div>':`<div class="cmeta" style="margin-bottom:10px;">${cVisits.slice(0,8).map(v=>v.date).join('、')}</div>`}
+
+          <div style="font-size:12px;font-weight:700;color:#8a6d9c;margin:10px 0 6px;">📝 複盤紀錄</div>
+          ${cReviews.length===0?'<div class="cmeta" style="margin-bottom:10px;">還沒有複盤</div>':cReviews.map(r=>`
+            <div class="row1" style="margin-bottom:6px;">
+              <div class="cmeta" style="white-space:pre-wrap;">・${r.date}:${escapeHtml(r.content)}</div>
+              <span style="display:flex;gap:8px;flex-shrink:0;margin-left:8px;">
+                <span style="cursor:pointer;font-size:13px;" onclick="openReviewEditModal('${r.id}')">✏️</span>
+                <span style="cursor:pointer;font-size:13px;" onclick="deleteReview('${r.id}')">🗑️</span>
+              </span>
+            </div>
+          `).join('')}
+
+          <div style="font-size:12px;font-weight:700;color:var(--amber);margin:10px 0 6px;">📌 跟進事項</div>
+          ${cFollowups.length===0?'<div class="cmeta">還沒有跟進事項</div>':cFollowups.map(f=>`
+            <div class="row1" style="margin-bottom:4px;">
+              <div class="cmeta">・${escapeHtml(f.title)}${f.due?('(到期:'+f.due+(f.time?(' '+f.time):'')+')'):''}</div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="cursor:pointer;font-size:13px;" onclick="openFollowupEditModal('${f.id}')">✏️</span>
+                <span style="cursor:pointer;font-size:13px;" onclick="deleteFollowup('${f.id}')">🗑️</span>
+                <div class="done-check ${f.done?'checked':''}" onclick="toggleFollowup('${f.id}')">${f.done?'✓':''}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+      }
+
+      return `<div class="item-card">
+        <div class="row1">
+          <div style="cursor:pointer;" onclick="toggleClientDetail('${c.id}')">
+            <div class="cname">${escapeHtml(c.name)} <span style="font-size:11px;color:var(--ink-soft);">${expanded?'▲':'▼ 完整紀錄'}</span></div>
+            <div class="cmeta">${escapeHtml(c.phone||'')} ${c.tag?('・'+escapeHtml(c.tag)):''}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+            <span style="display:flex;gap:10px;">
+              <span style="cursor:pointer;font-size:13px;" onclick="openClientEditModal('${c.id}')">✏️ 編輯</span>
+              <span style="cursor:pointer;font-size:13px;" onclick="deleteClient('${c.id}')">🗑️ 刪除</span>
+            </span>
+            <button class="visit-btn ${visitedToday?'today':''}" onclick="toggleVisit('${c.id}')">${visitedToday?'✓ 今日已拜訪(點取消)':'記錄拜訪'}</button>
+          </div>
+        </div>
+        ${c.notes?`<div class="cmeta" style="margin-top:8px;white-space:pre-wrap;border-top:1px solid var(--line);padding-top:8px;">${escapeHtml(c.notes)}</div>`:''}
+        <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="visit-btn" style="border-color:var(--amber);color:var(--amber);" onclick="openPlanModal('${c.id}')">📋 安排拜訪計畫</button>
+          <button class="visit-btn" style="border-color:var(--pine-light);color:var(--pine-light);" onclick="openFollowupModal('${c.id}')">📌 新增跟進</button>
+          <button class="visit-btn" style="border-color:#8a6d9c;color:#8a6d9c;" onclick="openReviewModal('${c.id}')">📝 複盤</button>
+        </div>
+        ${detailHtml}
+      </div>`;
+    }).join('');
+  }
+}
+function toggleVisit(clientId){
+  const t = todayStr();
+  const existing = data.visits.find(v=>v.clientId===clientId && v.date===t);
+  if(existing){
+    data.visits = data.visits.filter(v=>v.id!==existing.id);
+  } else {
+    data.visits.push({ id: makeId(), clientId, date: t, owner: data.userName, ts: Date.now() });
+  }
+  saveData();
+  render();
+}
+
+/* ---------- Followups ---------- */
+function renderFollowups(){
+  const list = document.getElementById('followupList');
+  const home = document.getElementById('homeFollowups');
+  const t = todayStr();
+  const sorted = [...data.followups].sort((a,b)=> (a.due||'').localeCompare(b.due||''));
+  if(sorted.length===0){
+    list.innerHTML = '<div class="empty">目前沒有跟進待辦</div>';
+  } else {
+    list.innerHTML = sorted.map(f=>{
+      const overdue = !f.done && f.due && f.due < t;
+      const client = f.clientId ? data.clients.find(c=>c.id===f.clientId) : null;
+      return `<div class="item-card followup-card ${overdue?'overdue':''}">
+        <div class="row1">
+          <div>
+            <div class="cname">${escapeHtml(f.title)}${client?` <span style="font-weight:400;color:var(--pine-light);">・${escapeHtml(client.name)}</span>`:''}</div>
+            <div class="due">${f.due?('到期:'+f.due+(f.time?(' '+f.time):'')):'無日期'}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="cursor:pointer;font-size:14px;" onclick="openFollowupEditModal('${f.id}')">✏️</span>
+            <span style="cursor:pointer;font-size:14px;" onclick="deleteFollowup('${f.id}')">🗑️</span>
+            <div class="done-check ${f.done?'checked':''}" onclick="toggleFollowup('${f.id}')">${f.done?'✓':''}</div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  const todays = sorted.filter(f=>!f.done && f.due && f.due<=t);
+  if(todays.length===0){
+    home.innerHTML = '<div class="empty">今天沒有待辦的跟進事項</div>';
+  } else {
+    home.innerHTML = todays.slice(0,4).map(f=>{
+      const overdue = f.due < t;
+      const client = f.clientId ? data.clients.find(c=>c.id===f.clientId) : null;
+      return `<div class="item-card followup-card ${overdue?'overdue':''}">
+        <div class="row1">
+          <div>
+            <div class="cname">${escapeHtml(f.title)}${client?` <span style="font-weight:400;color:var(--pine-light);">・${escapeHtml(client.name)}</span>`:''}</div>
+            <div class="due">${f.due?('到期:'+f.due+(f.time?(' '+f.time):'')):''}</div>
+          </div>
+          <div class="done-check ${f.done?'checked':''}" onclick="toggleFollowup('${f.id}')">${f.done?'✓':''}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+function toggleFollowup(id){
+  const f = data.followups.find(x=>x.id===id);
+  f.done = !f.done;
+  saveData();
+  render();
+}
+
+/* ---------- Reviews ---------- */
+function renderReviews(){
+  const list = document.getElementById('reviewList');
+  if(data.reviews.length===0){
+    list.innerHTML = '<div class="empty">還沒有複盤紀錄</div>';
+    return;
+  }
+  const sorted = [...data.reviews].sort((a,b)=> b.date.localeCompare(a.date));
+  const typeLabel = {week:'週複盤',month:'月複盤',visit:'單次拜訪複盤'};
+  list.innerHTML = sorted.map(r=>{
+    const client = r.clientId ? data.clients.find(c=>c.id===r.clientId) : null;
+    return `<div class="item-card review-card">
+      <div class="row1">
+        <div class="cname" style="flex:1;">${r.date}・${typeLabel[r.type]||''}${client?('・'+escapeHtml(client.name)):''}</div>
+        <span style="display:flex;gap:10px;">
+          <span style="cursor:pointer;font-size:14px;" onclick="openReviewEditModal('${r.id}')">✏️</span>
+          <span style="cursor:pointer;font-size:14px;" onclick="deleteReview('${r.id}')">🗑️</span>
+        </span>
+      </div>
+      <div class="cmeta" style="margin-top:6px;white-space:pre-wrap;">${escapeHtml(r.content)}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------- Modals ---------- */
+function closeModal(){ document.getElementById('modalBg').classList.remove('show'); }
+function openModal(html){
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modalBg').classList.add('show');
+}
+function openGoalModal(){
+  openModal(`
+    <h3>調整今日拜訪目標</h3>
+    <label>目標人數</label>
+    <input id="goalInput" type="number" min="1" max="20" value="${data.dailyGoal}">
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="saveGoal()">儲存</button>
+    </div>
+  `);
+}
+function saveGoal(){
+  const v = parseInt(document.getElementById('goalInput').value,10);
+  if(v>0){ data.dailyGoal = v; saveData(); }
+  closeModal(); render();
+}
+function openClientModal(){
+  openModal(`
+    <h3>新增客戶</h3>
+    <label>姓名</label>
+    <input id="cName" type="text" placeholder="客戶姓名">
+    <label>電話</label>
+    <input id="cPhone" type="text" placeholder="聯絡電話">
+    <label>標籤(選填)</label>
+    <input id="cTag" type="text" placeholder="例如:VIP、產險續保">
+    <label>紀錄事項(選填)</label>
+    <textarea id="cNotes" rows="3" placeholder="例如:家庭狀況、保單需求、過往互動重點..."></textarea>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="saveClient()">新增</button>
+    </div>
+  `);
+}
+function saveClient(){
+  const name = document.getElementById('cName').value.trim();
+  if(!name) return;
+  data.clients.push({
+    id: makeId(),
+    name,
+    phone: document.getElementById('cPhone').value.trim(),
+    tag: document.getElementById('cTag').value.trim(),
+    notes: document.getElementById('cNotes').value.trim()
+  });
+  saveData(); closeModal(); render();
+}
+function openClientEditModal(id){
+  const c = data.clients.find(x=>x.id===id);
+  openModal(`
+    <h3>編輯客戶資料</h3>
+    <label>姓名</label>
+    <input id="cName" type="text" value="${escapeHtml(c.name)}">
+    <label>電話</label>
+    <input id="cPhone" type="text" value="${escapeHtml(c.phone||'')}">
+    <label>標籤(選填)</label>
+    <input id="cTag" type="text" value="${escapeHtml(c.tag||'')}">
+    <label>紀錄事項(選填)</label>
+    <textarea id="cNotes" rows="3">${escapeHtml(c.notes||'')}</textarea>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="updateClient('${id}')">儲存修改</button>
+    </div>
+  `);
+}
+function updateClient(id){
+  const c = data.clients.find(x=>x.id===id);
+  const name = document.getElementById('cName').value.trim();
+  if(!name) return;
+  c.name = name;
+  c.phone = document.getElementById('cPhone').value.trim();
+  c.tag = document.getElementById('cTag').value.trim();
+  c.notes = document.getElementById('cNotes').value.trim();
+  saveData(); closeModal(); render();
+}
+function deleteClient(id){
+  const c = data.clients.find(x=>x.id===id);
+  if(!confirm(`確定要刪除客戶「${c?c.name:''}」嗎?這位客戶的拜訪紀錄、複盤、跟進、拜訪計畫也會一併刪除,無法復原。`)) return;
+  data.clients = data.clients.filter(x=>x.id!==id);
+  data.visits = data.visits.filter(x=>x.clientId!==id);
+  data.followups = data.followups.filter(x=>x.clientId!==id);
+  data.reviews = data.reviews.filter(x=>x.clientId!==id);
+  data.visitPlans = data.visitPlans.filter(x=>x.clientId!==id);
+  saveData(); render();
+}
+function openFollowupModal(presetClientId){
+  const clientOptions = data.clients.map(c=>`<option value="${c.id}" ${presetClientId===c.id?'selected':''}>${escapeHtml(c.name)}</option>`).join('');
+  openModal(`
+    <h3>新增跟進待辦</h3>
+    <label>事項</label>
+    <input id="fTitle" type="text" placeholder="例如:回電確認保單條件">
+    <label>相關客戶(選填)</label>
+    <select id="fClient"><option value="">不指定</option>${clientOptions}</select>
+    <label>到期日</label>
+    <input id="fDue" type="date" value="${todayStr()}">
+    <label>時間(選填)</label>
+    <input id="fTime" type="time">
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="saveFollowup()">新增</button>
+    </div>
+  `);
+}
+function saveFollowup(){
+  const title = document.getElementById('fTitle').value.trim();
+  if(!title) return;
+  data.followups.push({
+    id: makeId(),
+    title,
+    clientId: document.getElementById('fClient').value || null,
+    due: document.getElementById('fDue').value,
+    time: document.getElementById('fTime').value,
+    done:false
+  });
+  saveData(); closeModal(); render();
+}
+function openFollowupEditModal(id){
+  const f = data.followups.find(x=>x.id===id);
+  const clientOptions = data.clients.map(c=>`<option value="${c.id}" ${f.clientId===c.id?'selected':''}>${escapeHtml(c.name)}</option>`).join('');
+  openModal(`
+    <h3>編輯跟進待辦</h3>
+    <label>事項</label>
+    <input id="fTitle" type="text" value="${escapeHtml(f.title)}">
+    <label>相關客戶(選填)</label>
+    <select id="fClient"><option value="">不指定</option>${clientOptions}</select>
+    <label>到期日</label>
+    <input id="fDue" type="date" value="${f.due||todayStr()}">
+    <label>時間(選填)</label>
+    <input id="fTime" type="time" value="${f.time||''}">
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="updateFollowup('${id}')">儲存修改</button>
+    </div>
+  `);
+}
+function updateFollowup(id){
+  const f = data.followups.find(x=>x.id===id);
+  const title = document.getElementById('fTitle').value.trim();
+  if(!title) return;
+  f.title = title;
+  f.clientId = document.getElementById('fClient').value || null;
+  f.due = document.getElementById('fDue').value;
+  f.time = document.getElementById('fTime').value;
+  saveData(); closeModal(); render();
+}
+function deleteFollowup(id){
+  if(!confirm('確定要刪除這筆跟進待辦嗎?')) return;
+  data.followups = data.followups.filter(x=>x.id!==id);
+  saveData(); render();
+}
+function openReviewModal(presetClientId){
+  const clientOptions = data.clients.map(c=>`<option value="${c.id}" ${presetClientId===c.id?'selected':''}>${escapeHtml(c.name)}</option>`).join('');
+  const tmr = new Date(); tmr.setDate(tmr.getDate()+3);
+  openModal(`
+    <h3>新增複盤</h3>
+    <label>相關客戶(選填)</label>
+    <select id="rClient"><option value="">不指定・整體複盤</option>${clientOptions}</select>
+    <label>類型</label>
+    <select id="rType"><option value="week">週複盤</option><option value="month">月複盤</option><option value="visit">單次拜訪複盤</option></select>
+    <label>內容</label>
+    <textarea id="rContent" rows="5" placeholder="這次拜訪/這週/這個月的成果、遇到的狀況、下一步調整..."></textarea>
+    <label style="border-top:1px solid var(--line);padding-top:12px;margin-top:14px;">要順便安排下次跟進嗎?(選填)</label>
+    <input id="rFollowupDue" type="date" value="${localDateStr(tmr)}">
+    <label>跟進事項</label>
+    <input id="rFollowupTitle" type="text" placeholder="例如:回電確認保單簽約意願">
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="saveReview()">儲存</button>
+    </div>
+  `);
+}
+function saveReview(){
+  const content = document.getElementById('rContent').value.trim();
+  if(!content) return;
+  const clientId = document.getElementById('rClient').value || null;
+  data.reviews.push({
+    id: makeId(),
+    type: document.getElementById('rType').value,
+    clientId,
+    date: todayStr(),
+    content
+  });
+  const fTitle = document.getElementById('rFollowupTitle').value.trim();
+  if(fTitle){
+    data.followups.push({
+      id: makeId(),
+      title: fTitle,
+      clientId,
+      due: document.getElementById('rFollowupDue').value || todayStr(),
+      done:false
+    });
+  }
+  saveData(); closeModal(); render();
+}
+function openReviewEditModal(id){
+  const r = data.reviews.find(x=>x.id===id);
+  const clientOptions = data.clients.map(c=>`<option value="${c.id}" ${r.clientId===c.id?'selected':''}>${escapeHtml(c.name)}</option>`).join('');
+  const typeLabel = {week:'週複盤',month:'月複盤',visit:'單次拜訪複盤'};
+  openModal(`
+    <h3>編輯複盤</h3>
+    <label>相關客戶(選填)</label>
+    <select id="rClient"><option value="">不指定・整體複盤</option>${clientOptions}</select>
+    <label>類型</label>
+    <select id="rType">
+      <option value="week" ${r.type==='week'?'selected':''}>週複盤</option>
+      <option value="month" ${r.type==='month'?'selected':''}>月複盤</option>
+      <option value="visit" ${r.type==='visit'?'selected':''}>單次拜訪複盤</option>
+    </select>
+    <label>內容</label>
+    <textarea id="rContent" rows="5">${escapeHtml(r.content)}</textarea>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="updateReview('${id}')">儲存修改</button>
+    </div>
+  `);
+}
+function updateReview(id){
+  const r = data.reviews.find(x=>x.id===id);
+  const content = document.getElementById('rContent').value.trim();
+  if(!content) return;
+  r.content = content;
+  r.type = document.getElementById('rType').value;
+  r.clientId = document.getElementById('rClient').value || null;
+  saveData(); closeModal(); render();
+}
+function deleteReview(id){
+  if(!confirm('確定要刪除這筆複盤紀錄嗎?')) return;
+  data.reviews = data.reviews.filter(x=>x.id!==id);
+  saveData(); render();
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+/* ---------- Visit plans (pre-visit prep) ---------- */
+function renderPlans(){
+  const home = document.getElementById('homePlans');
+  const t = todayStr();
+  const upcoming = data.visitPlans
+    .filter(p=>p.date>=t)
+    .sort((a,b)=> a.date.localeCompare(b.date));
+  if(upcoming.length===0){
+    home.innerHTML = '<div class="empty">還沒有拜訪計畫,到「客戶」頁點「安排拜訪計畫」,可以排今天或未來幾天</div>';
+    return;
+  }
+  const byDate = {};
+  upcoming.forEach(p=>{ (byDate[p.date] = byDate[p.date]||[]).push(p); });
+  const dayNames=['日','一','二','三','四','五','六'];
+  const dates = Object.keys(byDate).sort();
+  home.innerHTML = dates.map(d=>{
+    const dObj = new Date(d+'T00:00:00');
+    const label = d===t ? '今天' : `${dObj.getMonth()+1}月${dObj.getDate()}日(週${dayNames[dObj.getDay()]})`;
+    const cards = byDate[d].map(p=>{
+      const client = data.clients.find(c=>c.id===p.clientId);
+      return `<div class="item-card followup-card" style="border-left-color:var(--pine-light);margin-bottom:8px;">
+        <div class="row1">
+          <div>
+            <div class="cname">${escapeHtml(client?client.name:'未知客戶')}${p.time?` <span style="font-weight:400;color:var(--pine);font-size:12px;">・${p.time}</span>`:''}</div>
+            ${p.topic?`<div class="cmeta" style="margin-top:4px;"><b>想談:</b>${escapeHtml(p.topic)}</div>`:''}
+            ${p.prep?`<div class="cmeta" style="margin-top:2px;"><b>要準備:</b>${escapeHtml(p.prep)}</div>`:''}
+          </div>
+          <div class="done-check ${p.done?'checked':''}" onclick="completePlan('${p.id}')">${p.done?'✓':''}</div>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div style="margin-bottom:14px;">
+      <div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;padding-left:2px;">${label}</div>
+      ${cards}
+    </div>`;
+  }).join('');
+}
+function openPlanModal(clientId){
+  const client = data.clients.find(c=>c.id===clientId);
+  const t = todayStr();
+  openModal(`
+    <h3>安排拜訪計畫・${escapeHtml(client?client.name:'')}</h3>
+    <label>拜訪日期</label>
+    <input id="pDate" type="date" value="${t}" min="${t}">
+    <label>拜訪時間(選填)</label>
+    <input id="pTime" type="time">
+    <label>想談什麼</label>
+    <textarea id="pTopic" rows="2" placeholder="例如:討論保單續保條件、了解退休規劃需求..."></textarea>
+    <label>要準備什麼</label>
+    <textarea id="pPrep" rows="2" placeholder="例如:帶保單建議書、整理去年理賠紀錄..."></textarea>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="savePlan('${clientId}')">儲存計畫</button>
+    </div>
+  `);
+}
+function savePlan(clientId){
+  data.visitPlans.push({
+    id: makeId(),
+    clientId,
+    date: document.getElementById('pDate').value,
+    time: document.getElementById('pTime').value,
+    topic: document.getElementById('pTopic').value.trim(),
+    prep: document.getElementById('pPrep').value.trim(),
+    done:false
+  });
+  saveData(); closeModal(); render();
+  switchView('home');
+}
+function completePlan(id){
+  const p = data.visitPlans.find(x=>x.id===id);
+  const wasDone = p.done;
+  p.done = !p.done;
+  if(p.done && p.date===todayStr()){ logVisitSilent(p.clientId); }
+  saveData(); render();
+  if(!wasDone && p.done){
+    openPostVisitModal(p.clientId);
+  }
+}
+function openPostVisitModal(clientId){
+  const client = data.clients.find(c=>c.id===clientId);
+  openModal(`
+    <h3>拜訪完成・${escapeHtml(client?client.name:'')}</h3>
+    <label style="margin-top:0;">要不要現在記一下複盤,或安排下一步跟進?</label>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">先不用</button>
+      <button class="btn-confirm" onclick="closeModal();openFollowupModal('${clientId}')">📌 新增跟進</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn-confirm" style="background:#8a6d9c;" onclick="closeModal();openReviewModal('${clientId}')">📝 寫複盤</button>
+    </div>
+  `);
+}
+function logVisitSilent(clientId){
+  const t = todayStr();
+  const already = data.visits.some(v=>v.clientId===clientId && v.date===t);
+  if(!already){
+    data.visits.push({ id: makeId(), clientId, date: t, owner: data.userName, ts: Date.now() });
+  }
+}
+
+/* ---------- Render all ---------- */
+function render(){
+  renderFootpath();
+  document.getElementById('dailyQuote').textContent = getDailyQuote();
+  renderCabinet();
+  renderClients();
+  renderPlans();
+  renderFollowups();
+  renderReviews();
+}
+
+renderDate();
+initNameGate();
+render();
+</script>
+</body>
+</html>
