@@ -486,7 +486,13 @@ function renderClients(){
         detailHtml = `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px;">
           <div style="font-size:12px;font-weight:700;color:var(--pine);margin-bottom:6px;">📍 近期拜訪計畫</div>
           ${cPlans.length===0?'<div class="cmeta" style="margin-bottom:10px;">尚未安排</div>':cPlans.map(p=>`
-            <div class="cmeta" style="margin-bottom:6px;">・${p.date===t?'今天':p.date}${p.time?(' '+p.time):''}${p.topic?('・想談:'+escapeHtml(p.topic)):''}${p.done?' (已完成)':''}</div>
+            <div class="row1" style="margin-bottom:6px;">
+              <div class="cmeta">・${p.date===t?'今天':p.date}${p.time?(' '+p.time):''}${p.topic?('・想談:'+escapeHtml(p.topic)):''}${p.done?' (已完成)':''}</div>
+              <span style="display:flex;gap:8px;flex-shrink:0;margin-left:8px;">
+                <span style="cursor:pointer;font-size:13px;" onclick="openPlanEditModal('${p.id}')">✏️</span>
+                <span style="cursor:pointer;font-size:13px;" onclick="deletePlan('${p.id}')">🗑️</span>
+              </span>
+            </div>
           `).join('')}
 
           <div style="font-size:12px;font-weight:700;color:var(--pine);margin:10px 0 6px;">🚶 拜訪紀錄</div>
@@ -897,7 +903,11 @@ function renderPlans(){
             ${p.topic?`<div class="cmeta" style="margin-top:4px;"><b>想談:</b>${escapeHtml(p.topic)}</div>`:''}
             ${p.prep?`<div class="cmeta" style="margin-top:2px;"><b>要準備:</b>${escapeHtml(p.prep)}</div>`:''}
           </div>
-          <div class="done-check ${p.done?'checked':''}" onclick="completePlan('${p.id}')">${p.done?'✓':''}</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="cursor:pointer;font-size:13px;" onclick="openPlanEditModal('${p.id}')">✏️</span>
+            <span style="cursor:pointer;font-size:13px;" onclick="deletePlan('${p.id}')">🗑️</span>
+            <div class="done-check ${p.done?'checked':''}" onclick="completePlan('${p.id}')">${p.done?'✓':''}</div>
+          </div>
         </div>
       </div>`;
     }).join('');
@@ -938,6 +948,38 @@ function savePlan(clientId){
   });
   saveData(); closeModal(); render();
   switchView('home');
+}
+function openPlanEditModal(id){
+  const p = data.visitPlans.find(x=>x.id===id);
+  const client = data.clients.find(c=>c.id===p.clientId);
+  openModal(`
+    <h3>編輯拜訪計畫・${escapeHtml(client?client.name:'')}</h3>
+    <label>拜訪日期</label>
+    <input id="pDate" type="date" value="${p.date}">
+    <label>拜訪時間(選填)</label>
+    <input id="pTime" type="time" value="${p.time||''}">
+    <label>想談什麼</label>
+    <textarea id="pTopic" rows="2">${escapeHtml(p.topic||'')}</textarea>
+    <label>要準備什麼</label>
+    <textarea id="pPrep" rows="2">${escapeHtml(p.prep||'')}</textarea>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="updatePlan('${id}')">儲存修改</button>
+    </div>
+  `);
+}
+function updatePlan(id){
+  const p = data.visitPlans.find(x=>x.id===id);
+  p.date = document.getElementById('pDate').value;
+  p.time = document.getElementById('pTime').value;
+  p.topic = document.getElementById('pTopic').value.trim();
+  p.prep = document.getElementById('pPrep').value.trim();
+  saveData(); closeModal(); render();
+}
+function deletePlan(id){
+  if(!confirm('確定要刪除這筆拜訪計畫嗎?')) return;
+  data.visitPlans = data.visitPlans.filter(x=>x.id!==id);
+  saveData(); render();
 }
 function completePlan(id){
   const p = data.visitPlans.find(x=>x.id===id);
