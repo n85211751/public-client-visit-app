@@ -209,8 +209,11 @@
     <div class="greet">Hi,</div>
     <div class="name" id="headerName">夥伴</div>
     <div class="date" id="headerDate"></div>
-    <div style="margin-top:8px;">
+    <div style="margin-top:8px;display:flex;gap:14px;">
       <span style="font-size:11px;color:rgba(255,255,255,0.75);text-decoration:underline;cursor:pointer;" onclick="logout()">登出</span>
+      <span style="font-size:11px;color:rgba(255,255,255,0.75);text-decoration:underline;cursor:pointer;" onclick="exportBackup()">匯出備份</span>
+      <span style="font-size:11px;color:rgba(255,255,255,0.75);text-decoration:underline;cursor:pointer;" onclick="document.getElementById('importFile').click()">匯入備份</span>
+      <input type="file" id="importFile" accept="application/json" style="display:none;" onchange="importBackup(event)">
     </div>
   </header>
 
@@ -302,9 +305,17 @@
 
 <script>
 /* ---------- Data layer (localStorage, per-device) ---------- */
-const STORE_KEY = 'visitTrackerData_v1';
+const STORE_KEY = 'wuJinJin_baiFangZuJi_publicClientVisitApp_v1';
+const OLD_STORE_KEY = 'visitTrackerData_v1';
 function loadData(){
-  const raw = localStorage.getItem(STORE_KEY);
+  let raw = localStorage.getItem(STORE_KEY);
+  if(!raw){
+    const oldRaw = localStorage.getItem(OLD_STORE_KEY);
+    if(oldRaw){
+      raw = oldRaw;
+      localStorage.setItem(STORE_KEY, oldRaw);
+    }
+  }
   if(raw){
     const d = JSON.parse(raw);
     if(!d.visitPlans) d.visitPlans = [];
@@ -393,6 +404,43 @@ function logout(){
   saveData();
   document.getElementById('nameGate').style.display='flex';
   document.getElementById('nameInput').value='';
+}
+
+function exportBackup(){
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const t = todayStr();
+  a.href = url;
+  a.download = `拜訪足跡備份_${t}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function importBackup(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const imported = JSON.parse(e.target.result);
+      if(!imported.clients || !imported.visits){
+        alert('這個檔案看起來不是正確的備份檔');
+        return;
+      }
+      if(!confirm('匯入備份會取代目前裝置上的所有資料,確定要繼續嗎?')) return;
+      data = imported;
+      if(!data.visitPlans) data.visitPlans = [];
+      saveData();
+      render();
+      alert('匯入成功!');
+    } catch(err){
+      alert('讀取失敗,請確認是正確的備份檔案');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
 }
 
 /* ---------- Header date ---------- */
@@ -489,6 +537,7 @@ function renderClients(){
             <div class="row1" style="margin-bottom:6px;">
               <div class="cmeta">・${p.date===t?'今天':p.date}${p.time?(' '+p.time):''}${p.topic?('・想談:'+escapeHtml(p.topic)):''}${p.done?' (已完成)':''}</div>
               <span style="display:flex;gap:8px;flex-shrink:0;margin-left:8px;">
+                <a href="${gcalUrl(p, c.name)}" target="_blank" style="text-decoration:none;font-size:13px;">📅</a>
                 <span style="cursor:pointer;font-size:13px;" onclick="openPlanEditModal('${p.id}')">✏️</span>
                 <span style="cursor:pointer;font-size:13px;" onclick="deletePlan('${p.id}')">🗑️</span>
               </span>
@@ -876,6 +925,34 @@ function escapeHtml(s){
   return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
 
+function gcalUrl(plan, clientName){
+  const title = encodeURIComponent('拜訪 '+(clientName||''));
+  let details = '';
+  if(plan.topic) details += '想談:'+plan.topic;
+  if(plan.prep) details += (details?'\n':'')+'要準備:'+plan.prep;
+  const detailsEnc = encodeURIComponent(details);
+  const dparts = plan.date.split('-');
+  const y=dparts[0], m=dparts[1], d=dparts[2];
+  let datesParam;
+  if(plan.time){
+    const tparts = plan.time.split(':');
+    const hh = parseInt(tparts[0],10), mm = parseInt(tparts[1],10);
+    const startStr = `${y}${m}${d}T${String(hh).padStart(2,'0')}${String(mm).padStart(2,'0')}00`;
+    let endHH = hh, endMM = mm+30;
+    if(endMM>=60){ endMM-=60; endHH+=1; }
+    if(endHH>=24){ endHH-=24; }
+    const endStr = `${y}${m}${d}T${String(endHH).padStart(2,'0')}${String(endMM).padStart(2,'0')}00`;
+    datesParam = `${startStr}/${endStr}`;
+  } else {
+    const dateObj = new Date(plan.date+'T00:00:00');
+    dateObj.setDate(dateObj.getDate()+1);
+    const endDate = localDateStr(dateObj).replace(/-/g,'');
+    const startDateStr = plan.date.replace(/-/g,'');
+    datesParam = `${startDateStr}/${endDate}`;
+  }
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${datesParam}&details=${detailsEnc}&ctz=Asia/Taipei`;
+}
+
 /* ---------- Visit plans (pre-visit prep) ---------- */
 function renderPlans(){
   const home = document.getElementById('homePlans');
@@ -904,6 +981,7 @@ function renderPlans(){
             ${p.prep?`<div class="cmeta" style="margin-top:2px;"><b>要準備:</b>${escapeHtml(p.prep)}</div>`:''}
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
+            <a href="${gcalUrl(p, client?client.name:'')}" target="_blank" style="cursor:pointer;font-size:13px;text-decoration:none;">📅</a>
             <span style="cursor:pointer;font-size:13px;" onclick="openPlanEditModal('${p.id}')">✏️</span>
             <span style="cursor:pointer;font-size:13px;" onclick="deletePlan('${p.id}')">🗑️</span>
             <div class="done-check ${p.done?'checked':''}" onclick="completePlan('${p.id}')">${p.done?'✓':''}</div>
