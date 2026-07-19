@@ -134,6 +134,7 @@
   .empty{font-size:13px;color:var(--ink-soft);text-align:center;padding:22px 10px;background:var(--paper-raised);border-radius:12px;box-shadow:var(--shadow);}
 
   .followup-card{border-left:4px solid var(--amber);}
+  .reward-card{border-left:4px solid var(--gold);}
   .followup-card.overdue{border-left-color:#b5563c;}
   .followup-card .due{font-size:11px;color:var(--amber);margin-top:2px;}
   .followup-card.overdue .due{color:#b5563c;font-weight:700;}
@@ -256,6 +257,11 @@
     </div>
 
     <div class="section">
+      <h2>🎁 犒賞時光 <button class="add-btn" onclick="openRewardModal()">+ 安排犒賞時光</button></h2>
+      <div class="card-list" id="homeRewards"></div>
+    </div>
+
+    <div class="section">
       <h2>今日拜訪計畫</h2>
       <div class="card-list" id="homePlans"></div>
     </div>
@@ -319,10 +325,11 @@ function loadData(){
   if(raw){
     const d = JSON.parse(raw);
     if(!d.visitPlans) d.visitPlans = [];
+    if(!d.rewards) d.rewards = [];
     d.visits = dedupeVisits(d.visits||[]);
     return d;
   }
-  return { userName:'', dailyGoal:3, clients:[], visits:[], followups:[], reviews:[], trophyLog:[], visitPlans:[] };
+  return { userName:'', dailyGoal:3, clients:[], visits:[], followups:[], reviews:[], trophyLog:[], visitPlans:[], rewards:[] };
 }
 function dedupeVisits(visits){
   const seen = new Set();
@@ -925,17 +932,12 @@ function escapeHtml(s){
   return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
 
-function gcalUrl(plan, clientName){
-  const title = encodeURIComponent('拜訪 '+(clientName||''));
-  let details = '';
-  if(plan.topic) details += '想談:'+plan.topic;
-  if(plan.prep) details += (details?'\n':'')+'要準備:'+plan.prep;
-  const detailsEnc = encodeURIComponent(details);
-  const dparts = plan.date.split('-');
+function buildGcalUrl(dateStr, timeStr, title, details, location){
+  const dparts = dateStr.split('-');
   const y=dparts[0], m=dparts[1], d=dparts[2];
   let datesParam;
-  if(plan.time){
-    const tparts = plan.time.split(':');
+  if(timeStr){
+    const tparts = timeStr.split(':');
     const hh = parseInt(tparts[0],10), mm = parseInt(tparts[1],10);
     const startStr = `${y}${m}${d}T${String(hh).padStart(2,'0')}${String(mm).padStart(2,'0')}00`;
     let endHH = hh, endMM = mm+30;
@@ -944,13 +946,140 @@ function gcalUrl(plan, clientName){
     const endStr = `${y}${m}${d}T${String(endHH).padStart(2,'0')}${String(endMM).padStart(2,'0')}00`;
     datesParam = `${startStr}/${endStr}`;
   } else {
-    const dateObj = new Date(plan.date+'T00:00:00');
+    const dateObj = new Date(dateStr+'T00:00:00');
     dateObj.setDate(dateObj.getDate()+1);
     const endDate = localDateStr(dateObj).replace(/-/g,'');
-    const startDateStr = plan.date.replace(/-/g,'');
+    const startDateStr = dateStr.replace(/-/g,'');
     datesParam = `${startDateStr}/${endDate}`;
   }
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${datesParam}&details=${detailsEnc}&ctz=Asia/Taipei`;
+  let url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${datesParam}&details=${encodeURIComponent(details||'')}&ctz=Asia/Taipei`;
+  if(location) url += `&location=${encodeURIComponent(location)}`;
+  return url;
+}
+function gcalUrl(plan, clientName){
+  let details = '';
+  if(plan.topic) details += '想談:'+plan.topic;
+  if(plan.prep) details += (details?'\n':'')+'要準備:'+plan.prep;
+  return buildGcalUrl(plan.date, plan.time, '拜訪 '+(clientName||''), details, '');
+}
+function rewardGcalUrl(r){
+  return buildGcalUrl(r.date, r.time, '🎁 '+(r.activity||'犒賞時光'), r.notes||'', r.address||'');
+}
+
+/* ---------- Reward time (leisure/self-care scheduling) ---------- */
+function renderRewards(){
+  const home = document.getElementById('homeRewards');
+  const t = todayStr();
+  const upcoming = data.rewards
+    .filter(r=>r.date>=t)
+    .sort((a,b)=> a.date.localeCompare(b.date) || (a.time||'').localeCompare(b.time||''));
+  if(upcoming.length===0){
+    home.innerHTML = '<div class="empty">還沒有安排犒賞時光,拜訪空檔也要記得照顧自己</div>';
+    return;
+  }
+  const byDate = {};
+  upcoming.forEach(r=>{ (byDate[r.date] = byDate[r.date]||[]).push(r); });
+  const dayNames=['日','一','二','三','四','五','六'];
+  const dates = Object.keys(byDate).sort();
+  home.innerHTML = dates.map(dt=>{
+    const dObj = new Date(dt+'T00:00:00');
+    const label = dt===t ? '今天' : `${dObj.getMonth()+1}月${dObj.getDate()}日(週${dayNames[dObj.getDay()]})`;
+    const cards = byDate[dt].map(r=>`
+      <div class="item-card reward-card" style="margin-bottom:8px;">
+        <div class="row1">
+          <div>
+            <div class="cname">${escapeHtml(r.activity)}${r.time?` <span style="font-weight:400;color:var(--amber);font-size:12px;">・${r.time}</span>`:''}</div>
+            ${r.address?`<div class="cmeta" style="margin-top:4px;">📍 ${escapeHtml(r.address)}</div>`:''}
+            ${r.notes?`<div class="cmeta" style="margin-top:2px;">${escapeHtml(r.notes)}</div>`:''}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <a href="${rewardGcalUrl(r)}" target="_blank" style="text-decoration:none;font-size:13px;">📅</a>
+            <span style="cursor:pointer;font-size:13px;" onclick="openRewardEditModal('${r.id}')">✏️</span>
+            <span style="cursor:pointer;font-size:13px;" onclick="deleteReward('${r.id}')">🗑️</span>
+            <div class="done-check ${r.done?'checked':''}" onclick="toggleRewardDone('${r.id}')">${r.done?'✓':''}</div>
+          </div>
+        </div>
+      </div>`).join('');
+    return `<div style="margin-bottom:14px;">
+      <div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;padding-left:2px;">${label}</div>
+      ${cards}
+    </div>`;
+  }).join('');
+}
+function openRewardModal(){
+  const t = todayStr();
+  openModal(`
+    <h3>🎁 安排犒賞時光</h3>
+    <label>日期</label>
+    <input id="rwDate" type="date" value="${t}" min="${t}">
+    <label>時間(選填)</label>
+    <input id="rwTime" type="time">
+    <label>要做什麼</label>
+    <input id="rwActivity" type="text" placeholder="例如:剪頭髮、吃火鍋、看電影">
+    <label>地點/地址(選填)</label>
+    <input id="rwAddress" type="text" placeholder="例如:台北市信義區...">
+    <label>備註(選填)</label>
+    <textarea id="rwNotes" rows="2" placeholder="想吃什麼、跟誰去、其他提醒..."></textarea>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="saveRewardEntry()">儲存</button>
+    </div>
+  `);
+}
+function saveRewardEntry(){
+  const activity = document.getElementById('rwActivity').value.trim();
+  if(!activity) return;
+  data.rewards.push({
+    id: makeId(),
+    date: document.getElementById('rwDate').value,
+    time: document.getElementById('rwTime').value,
+    activity,
+    address: document.getElementById('rwAddress').value.trim(),
+    notes: document.getElementById('rwNotes').value.trim(),
+    done:false
+  });
+  saveData(); closeModal(); render();
+}
+function openRewardEditModal(id){
+  const r = data.rewards.find(x=>x.id===id);
+  openModal(`
+    <h3>編輯犒賞時光</h3>
+    <label>日期</label>
+    <input id="rwDate" type="date" value="${r.date}">
+    <label>時間(選填)</label>
+    <input id="rwTime" type="time" value="${r.time||''}">
+    <label>要做什麼</label>
+    <input id="rwActivity" type="text" value="${escapeHtml(r.activity)}">
+    <label>地點/地址(選填)</label>
+    <input id="rwAddress" type="text" value="${escapeHtml(r.address||'')}">
+    <label>備註(選填)</label>
+    <textarea id="rwNotes" rows="2">${escapeHtml(r.notes||'')}</textarea>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="updateRewardEntry('${id}')">儲存修改</button>
+    </div>
+  `);
+}
+function updateRewardEntry(id){
+  const r = data.rewards.find(x=>x.id===id);
+  const activity = document.getElementById('rwActivity').value.trim();
+  if(!activity) return;
+  r.date = document.getElementById('rwDate').value;
+  r.time = document.getElementById('rwTime').value;
+  r.activity = activity;
+  r.address = document.getElementById('rwAddress').value.trim();
+  r.notes = document.getElementById('rwNotes').value.trim();
+  saveData(); closeModal(); render();
+}
+function deleteReward(id){
+  if(!confirm('確定要刪除這筆犒賞時光嗎?')) return;
+  data.rewards = data.rewards.filter(x=>x.id!==id);
+  saveData(); render();
+}
+function toggleRewardDone(id){
+  const r = data.rewards.find(x=>x.id===id);
+  r.done = !r.done;
+  saveData(); render();
 }
 
 /* ---------- Visit plans (pre-visit prep) ---------- */
@@ -1098,6 +1227,7 @@ function render(){
   renderCabinet();
   renderClients();
   renderPlans();
+  renderRewards();
   renderFollowups();
   renderReviews();
 }
